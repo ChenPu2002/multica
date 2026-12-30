@@ -145,7 +145,8 @@ export function ChatWindow() {
     c.archiveSession(session.id);
   };
 
-  const { renderWidth, renderHeight, isAtMax, boundsReady, isDragging, toggleExpand, startDrag } = useChatResize(windowRef);
+  const { renderWidth, renderHeight, isAtMax, boundsReady, isDragging, dragDir, dragRight, toggleExpand, startDrag } =
+    useChatResize(windowRef);
   const reduceMotion = useReducedMotion();
   const { contentReady, markContentReady } = useChatOpenReveal(isOpen);
 
@@ -181,29 +182,28 @@ export function ChatWindow() {
   // disappears from the style prop, so a conditional spread here would
   // leave the keyboard geometry stuck on the DOM after the keyboard closes.
   const keyboard = useVisualViewportKeyboard(windowRef);
-  const anchorRight = useChatWindowAnchor(windowRef, isOpen, renderWidth, isDragging);
+  const anchorRight = useChatWindowAnchor(windowRef, isOpen, renderWidth, isDragging, dragRight);
   const containerStyle: React.CSSProperties = {
     transformOrigin: "bottom right",
     pointerEvents: isOpen ? "auto" : "none",
     ...(isMobile
       ? {
           // Full-screen panel anchored to the visible bottom edge;
-          // width/height live in the motion animate below.
+          // width/height/right live in the motion animate below.
           top: "auto",
-          right: 0,
           bottom: keyboard ? keyboard.occludedBottom : 0,
           maxHeight: "none",
         }
       : {
-          // Floating card; only the anchor and the height cap live here.
+          // Floating card; `right` lives in motionSize so width and right commit
+          // in the same Motion frame during right-edge drags.
           top: "auto",
-          right: anchorRight,
           bottom: keyboard ? keyboard.occludedBottom + CHAT_WINDOW_INSET : CHAT_WINDOW_INSET,
           maxHeight: keyboard ? keyboard.viewportHeight - 16 : "none",
         }),
   };
 
-  // Width/height are ALWAYS owned by motion, in both modes: useIsMobile
+  // Width/height/right are ALWAYS owned by motion, in both modes: useIsMobile
   // resolves after the first client render, and a key that merely vanishes
   // from `animate` keeps its last DOM value — a phone's first frame would
   // otherwise leave the desktop card's inline width stuck on the
@@ -213,8 +213,9 @@ export function ChatWindow() {
     ? {
         width: "100%",
         height: keyboard ? keyboard.viewportHeight : "100%",
+        right: 0,
       }
-    : { width: renderWidth, height: renderHeight };
+    : { width: renderWidth, height: renderHeight, right: anchorRight };
 
   const contextItems = useChatContextItems(wsId, isOpen);
   const pageContext = contextItems.find((item) => item.group === "current") ?? null;
@@ -262,12 +263,18 @@ export function ChatWindow() {
       transition={{
         width: sizeTransition,
         height: sizeTransition,
+        right: { duration: 0 },
         opacity: visibilityTransition,
         scale: visibilityTransition,
         y: visibilityTransition,
       }}
     >
-      {!isMobile && <ChatResizeHandles onDragStart={startDrag} />}
+      {!isMobile && (
+        <ChatResizeHandles
+          onDragStart={(e, dir) => startDrag(e, dir, anchorRight)}
+          canResizeRight={anchorRight > CHAT_WINDOW_INSET || dragDir === "right" || dragDir === "top-right"}
+        />
+      )}
       {/* Header — ⊕ new + session dropdown | window tools */}
       <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
         <div className="flex items-center gap-1 min-w-0">

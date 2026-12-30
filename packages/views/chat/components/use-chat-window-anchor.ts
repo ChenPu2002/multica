@@ -33,12 +33,15 @@ export function useChatWindowAnchor(
   isOpen: boolean,
   width: number,
   isResizing = false,
+  dragRight: number | null = null,
 ): number {
   const [right, setRight] = useState(CHAT_WINDOW_INSET);
   const widthRef = useRef(width);
   widthRef.current = width;
   const isResizingRef = useRef(isResizing);
   isResizingRef.current = isResizing;
+  const dragRightRef = useRef(dragRight);
+  dragRightRef.current = dragRight;
   const placedRightRef = useRef(CHAT_WINDOW_INSET);
   const measureRef = useRef<(() => void) | null>(null);
 
@@ -112,7 +115,15 @@ export function useChatWindowAnchor(
   }, [windowRef, isOpen]);
 
   useLayoutEffect(() => {
+    if (!isOpen || dragRight == null) return;
+    const clamped = Math.max(CHAT_WINDOW_INSET, Math.round(dragRight));
+    placedRightRef.current = clamped;
+    setRight(clamped);
+  }, [isOpen, dragRight]);
+
+  useLayoutEffect(() => {
     if (!isOpen) return;
+    if (dragRightRef.current != null) return;
     if (!isResizingRef.current) {
       measureRef.current?.();
       return;
@@ -120,8 +131,12 @@ export function useChatWindowAnchor(
     const container = windowRef.current?.parentElement;
     if (!container) return;
     const room = Math.round(container.getBoundingClientRect().width) - CHAT_WINDOW_INSET - width;
-    setRight(Math.max(CHAT_WINDOW_INSET, Math.min(placedRightRef.current, room)));
+    const next = Math.max(CHAT_WINDOW_INSET, Math.min(placedRightRef.current, room));
+    placedRightRef.current = next;
+    setRight(next);
   }, [windowRef, isOpen, width]);
 
-  return right;
+  // Return dragRight directly during a right-edge drag so `right` and `width`
+  // commit in the same Motion frame instead of lagging by one layout effect.
+  return isOpen && dragRight != null ? Math.max(CHAT_WINDOW_INSET, Math.round(dragRight)) : right;
 }

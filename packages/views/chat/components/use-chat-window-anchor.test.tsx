@@ -34,14 +34,16 @@ function Harness({
   pressed,
   width = WINDOW_WIDTH,
   isResizing = false,
+  dragRight = null,
 }: {
   isOpen: boolean;
   pressed: string | null;
   width?: number;
   isResizing?: boolean;
+  dragRight?: number | null;
 }) {
   const windowRef = useRef<HTMLDivElement>(null);
-  const right = useChatWindowAnchor(windowRef, isOpen, width, isResizing);
+  const right = useChatWindowAnchor(windowRef, isOpen, width, isResizing, dragRight);
   return (
     <>
       <div data-testid="container">
@@ -184,5 +186,20 @@ describe("useChatWindowAnchor with useChatResize", () => {
 
     fireEvent.click(view.getByRole("button", { name: "Expand" }));
     expect(left()).toBe(700);
+  });
+
+  it("follows dragRight immediately during a right-edge drag and keeps the edge on release", () => {
+    layOut({ a: 700 });
+    const view = render(<Harness isOpen pressed="a" width={420} />);
+    // Placed over chip a: right = 1400 - 700 - 420 = 280
+    expect(view.getByTestId("window")).toHaveAttribute("data-right", "280");
+
+    // Dragging the right edge right by 100px shrinks `right` from 280 to 180 and widens to 520.
+    view.rerender(<Harness isOpen pressed="a" width={520} isResizing dragRight={180} />);
+    expect(view.getByTestId("window")).toHaveAttribute("data-right", "180");
+
+    // Releasing the drag (dragRight -> null) preserves the new right edge instead of snapping back.
+    view.rerender(<Harness isOpen pressed="a" width={520} isResizing={false} dragRight={null} />);
+    expect(view.getByTestId("window")).toHaveAttribute("data-right", "180");
   });
 });

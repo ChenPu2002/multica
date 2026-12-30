@@ -72,6 +72,8 @@ vi.mock("./use-chat-resize", () => ({
     isAtMax: resize.isAtMax,
     boundsReady: true,
     isDragging: false,
+    dragDir: null,
+    dragRight: null,
     toggleExpand: () => {},
     startDrag: () => {},
   }),
